@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<title>IAM Policy Generator</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f6dada;
+    margin: 0;
+    padding: 0;
+}
+
+.container {
+    width: 900px;
+    margin: auto;
+    margin-top: 40px;
+    background: white;
+    padding: 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+h1 {
+    text-align: center;
+    color: #333;
+}
+
+textarea {
+    width: 100%;
+    height: 120px;
+    padding: 10px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    resize: none;
+}
+
+button {
+    margin-top: 15px;
+    padding: 12px 20px;
+    background: #0073bb;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #005a91;
+}
+
+button:disabled {
+    background: grey;
+    cursor: not-allowed;
+}
+
+.result {
+    margin-top: 25px;
+    background: #1e1e1e;
+    color: #00ff90;
+    padding: 15px;
+    border-radius: 6px;
+    font-family: monospace;
+    white-space: pre-wrap;
+}
+
+.warning {
+    color: red;
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+.loader {
+    display: none;
+    margin-top: 10px;
+    color: #0073bb;
+    font-weight: bold;
+}
+
+#outputSection {
+    display: none;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>AWS IAM Policy Generator</h1>
+
+<p>Enter your requirement in natural language:</p>
+
+<textarea id="prompt"
+placeholder="Example: Allow EC2 instance to read objects from S3 bucket project-data"></textarea>
+
+<br>
+
+<button id="generateBtn" onclick="generatePolicy()">Generate Policy</button>
+
+<div class="loader" id="loading">⏳ Generating policy... Please wait</div>
+
+<div id="outputSection">
+
+<h3>Generated Policy</h3>
+
+<div class="result" id="result"></div>
+
+<div class="warning" id="warnings"></div>
+
+</div>
+
+</div>
+
+<script>
+
+async function generatePolicy() {
+
+    const prompt = document.getElementById("prompt").value;
+    const loading = document.getElementById("loading");
+    const resultBox = document.getElementById("result");
+    const warningBox = document.getElementById("warnings");
+    const outputSection = document.getElementById("outputSection");
+    const button = document.getElementById("generateBtn");
+
+    if (!prompt) {
+        alert("Please enter a requirement");
+        return;
+    }
+
+    // Reset UI
+    outputSection.style.display = "none";
+    resultBox.textContent = "";
+    warningBox.textContent = "";
+
+    loading.style.display = "block";
+    button.disabled = true;
+
+    try {
+
+        // ⏱ Timeout control (important for API Gateway limit)
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+
+        const response = await fetch("https://qmcducbf1c.execute-api.ap-south-1.amazonaws.com/generate-policy", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                mode: "generate",
+                prompt: prompt
+            }),
+            signal: controller.signal
+        });
+
+        clearTimeout(timeout);
+
+        if (!response.ok) {
+            throw new Error("API Error");
+        }
+
+        const data = await response.json();
+
+        let result;
+
+        if (data.body) {
+            result = JSON.parse(data.body);
+        } else {
+            result = data;
+        }
+
+        outputSection.style.display = "block";
+
+        resultBox.textContent =
+            JSON.stringify(result.generated_policy, null, 2);
+
+        if (result.warnings && result.warnings.length > 0) {
+            warningBox.textContent =
+                "⚠ Warnings: " + result.warnings.join(", ");
+        }
+
+    } catch (error) {
+
+        outputSection.style.display = "block";
+
+        if (error.name === "AbortError") {
+            resultBox.textContent =
+                "⚠ Request timed out (25s). Backend may be slow due to AI processing.";
+        } else {
+            resultBox.textContent =
+                "❌ Error calling API. Check CORS, API Gateway, or Lambda logs.";
+        }
+
+    } finally {
+
+        loading.style.display = "none";
+        button.disabled = false;
+
+    }
+
+}
+
+</script>
+
+</body>
+
+</html>

@@ -205,18 +205,3 @@ fetch("https://<api-id>.execute-api.<region>.amazonaws.com/generate-policy")
 * Support for SCPs & permission boundaries
 
 ---
-
-## 📜 License
-
-MIT License
-
----
-
-## 👨‍💻 Author
-
-Built as a real-world cloud + AI integration project demonstrating:
-
-* Serverless architecture design
-* AI-driven automation
-* IAM security awareness
-
